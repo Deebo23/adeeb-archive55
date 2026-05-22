@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أرشيف طبي - نظام إدارة سجلات المستشفى</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            font-family: 'Tajawal', sans-serif;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        
+        .dark .glass-effect {
+            background: rgba(30, 41, 59, 0.85);
+        }
+        
+        .sidebar-gradient {
+            background: linear-gradient(180deg, #1e40af 0%, #1e3a8a 50%, #172554 100%);
+        }
+        
+        .card-hover {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .dropzone {
+            transition: all 0.3s ease;
+        }
+        
+        .dropzone.dragover {
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+            transform: scale(1.02);
+        }
+        
+        .modal-overlay {
+            animation: fadeIn 0.2s ease-out;
+        }
+        
+        .modal-content {
+            animation: slideUp 0.3s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes slideUp {
+            from { 
+                opacity: 0;
+                transform: translateY(20px) scale(0.95);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .nav-item.active {
+            background: rgba(255, 255, 255, 0.25);
+            border-right: 4px solid #60a5fa;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 3px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        
+        .dark .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        
+        .toast {
+            animation: toastIn 0.3s ease-out;
+        }
+        
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .pulse-dot {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #60a5fa 0%, #2563eb 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(59, 130, 246, 0.4);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+            transform: translateY(-2px);
+        }
+        
+        .table-row:hover {
+            background: rgba(59, 130, 246, 0.05);
+        }
+        
+        .dark .table-row:hover {
+            background: rgba(59, 130, 246, 0.1);
+        }
+        
+        .zoom-container {
+            overflow: hidden;
+            cursor: zoom-in;
+        }
+        
+        .zoom-container.zoomed {
+            cursor: zoom-out;
+        }
+        
+        .zoom-container img {
+            transition: transform 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 min-h-screen transition-colors duration-300">
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 left-4 z-[100] flex flex-col gap-2"></div>
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 p-4">
+        <div class="glass-effect rounded-[2rem] p-8 md:p-12 shadow-2xl w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="w-24 h-24 mx-auto mb-4 bg-primary-600 rounded-full flex items-center justify-center shadow-lg">
+                    <i data-lucide="heart-pulse" class="w-12 h-12 text-white"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-slate-800 dark:text-white mb-2">مستشفى النور الطبية</h1>
+                <p class="text-slate-500 dark:text-slate-400">نظام الأرشيف الإلكتروني الطبي</p>
+            </div>
+            
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">اسم المستخدم</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                        <input type="text" id="login-username" 
+                            class="w-full pr-12 pl-4 py-3.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-white placeholder-slate-400 transition-all"
+                            placeholder="أدخل اسم المستخدم" required>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">كلمة المرور</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                        <input type="password" id="login-password" 
+                            class="w-full pr-12 pl-4 py-3.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-white placeholder-slate-400 transition-all"
+                            placeholder="أدخل كلمة المرور" required>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn-primary w-full py-4 text-white font-bold rounded-xl flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-5 h-5"></i>
+                    <span>تسجيل الدخول</span>
+                </button>
+            </form>
+            
+            <p class="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
+                بيانات الدخول الافتراضية: admin / 12345
+            </p>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="main-app" class="hidden min-h-screen">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed right-0 top-0 h-full w-72 sidebar-gradient text-white z-50 flex flex-col shadow-2xl">
+            <!-- Logo Section -->
+            <div class="p-6 border-b border-white/10">
+                <div class="flex items-center gap-4">
+                    <div id="sidebar-logo" class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                        <i data-lucide="heart-pulse" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <div>
+                        <h2 id="sidebar-title" class="font-bold text-lg">مستشفى النور الطبية</h2>
+                        <p class="text-sm text-blue-200">الأرشيف الإلكتروني</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Navigation -->
+            <nav class="flex-1 py-6 overflow-y-auto scrollbar-thin">
+                <ul class="space-y-2 px-3">
+                    <li>
+                        <button onclick="showSection('dashboard')" data-section="dashboard" 
+                            class="nav-item active w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-right">
+                            <i data-lucide="layout-dashboard" class="w-6 h-6"></i>
+                            <span class="font-medium">لوحة القيادة</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button onclick="showSection('patients')" data-section="patients"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-right">
+                            <i data-lucide="users" class="w-6 h-6"></i>
+                            <span class="font-medium">قائمة السجلات</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button onclick="showSection('add-patient')" data-section="add-patient"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-right">
+                            <i data-lucide="user-plus" class="w-6 h-6"></i>
+                            <span class="font-medium">إضافة مريض</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button onclick="showSection('search')" data-section="search"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-right">
+                            <i data-lucide="search" class="w-6 h-6"></i>
+                            <span class="font-medium">البحث</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button onclick="showSection('settings')" data-section="settings"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-right">
+                            <i data-lucide="settings" class="w-6 h-6"></i>
+                            <span class="font-medium">الإعدادات</span>
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+            
+            <!-- Logout -->
+            <div class="p-4 border-t border-white/10">
+                <button onclick="logout()" 
+                    class="w-full flex items-center justify-end gap-3 px-4 py-3 rounded-xl text-red-200 hover:bg-red-500/20 transition-colors">
+                    <span class="font-medium">تسجيل الخروج</span>
+                    <i data-lucide="log-out" class="w-6 h-6"></i>
+                </button>
+            </div>
+            
+            <!-- Database Status -->
+            <div class="p-4 border-t border-white/10">
+                <div class="flex items-center gap-2 text-sm text-blue-200">
+                    <span class="w-2 h-2 bg-green-400 rounded-full pulse-dot"></span>
+                    <span>يعمل محلياً - SQLite</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="mr-72 min-h-screen transition-all duration-300">
+            <!-- Top Bar -->
+            <header class="sticky top-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl border-b border-slate-200 dark:border-slate-700 z-40">
+                <div class="flex items-center justify-between px-6 py-4">
+                    <div class="flex items-center gap-4">
+                        <button onclick="toggleSidebar()" class="lg:hidden p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg">
+                            <i data-lucide="menu" class="w-6 h-6"></i>
+                        </button>
+                        <h1 id="page-title" class="text-2xl font-bold text-slate-800 dark:text-white">لوحة القيادة</h1>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <!-- Dark Mode Toggle -->
+                        <button onclick="toggleDarkMode()" class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                            <i data-lucide="sun" class="w-5 h-5 dark:hidden text-slate-600"></i>
+                            <i data-lucide="moon" class="w-5 h-5 hidden dark:block text-slate-300"></i>
+                        </button>
+                        <!-- Notifications -->
+                        <button class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl relative transition-colors">
+                            <i data-lucide="bell" class="w-5 h-5 text-slate-600 dark:text-slate-300"></i>
+                            <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Section -->
+            <section id="section-dashboard" class="p-6 space-y-6">
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-[2rem] p-6 text-white card-hover">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center">
+                                <i data-lucide="file-text" class="w-7 h-7"></i>
+                            </div>
+                            <span class="text-sm bg-white/20 px-3 py-1 rounded-full">إجمالي</span>
+                        </div>
+                        <h3 id="total-records" class="text-4xl font-bold mb-1">0</h3>
+                        <p class="text-blue-100">سجل طبي مؤرشف</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-[2rem] p-6 text-white card-hover">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center">
+                                <i data-lucide="image" class="w-7 h-7"></i>
+                            </div>
+                            <span class="text-sm bg-white/20 px-3 py-1 rounded-full">صور</span>
+                        </div>
+                        <h3 id="total-images" class="text-4xl font-bold mb-1">0</h3>
+                        <p class="text-emerald-100">ملف صورة</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-[2rem] p-6 text-white card-hover">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center">
+                                <i data-lucide="file-scan" class="w-7 h-7"></i>
+                            </div>
+                            <span class="text-sm bg-white/20 px-3 py-1 rounded-full">PDF</span>
+                        </div>
+                        <h3 id="total-pdfs" class="text-4xl font-bold mb-1">0</h3>
+                        <p class="text-purple-100">ملف PDF</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-[2rem] p-6 text-white card-hover">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center">
+                                <i data-lucide="calendar" class="w-7 h-7"></i>
+                            </div>
+                            <span class="text-sm bg-white/20 px-3 py-1 rounded-full">اليوم</span>
+                        </div>
+                        <h3 id="today-records" class="text-4xl font-bold mb-1">0</h3>
+                        <p class="text-orange-100">سجل مضاف اليوم</p>
+                    </div>
+                </div>
+
+                <!-- Recent Records & Quick Actions -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Recent Records -->
+                    <div class="lg:col-span-2 bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-lg font-bold text-slate-800 dark:text-white">آخر السجلات المضافة</h3>
+                            <button onclick="showSection('patients')" class="text-primary-600 hover:text-primary-700 font-medium text-sm flex items-center gap-1">
+                                عرض الكل
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div id="recent-records" class="space-y-3">
+                            <p class="text-slate-500 dark:text-slate-400 text-center py-8">لا توجد سجلات حتى الآن</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6">إجراءات سريعة</h3>
+                        <div class="space-y-4">
+                            <button onclick="showSection('add-patient')" 
+                                class="w-full btn-primary text-white py-4 rounded-xl flex items-center justify-center gap-3 font-medium">
+                                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                                إضافة سجل جديد
+                            </button>
+                            <button onclick="showSection('search')"
+                                class="w-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 py-4 rounded-xl flex items-center justify-center gap-3 font-medium hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                                <i data-lucide="search" class="w-5 h-5"></i>
+                                بحث في السجلات
+                            </button>
+                            <button onclick="document.getElementById('smart-import').click()"
+                                class="w-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 py-4 rounded-xl flex items-center justify-center gap-3 font-medium hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors">
+                                <i data-lucide="upload" class="w-5 h-5"></i>
+                                استيراد ذكي
+                            </button>
+                        </div>
+                        
+                        <!-- System Status -->
+                        <div class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
+                            <h4 class="font-medium text-slate-700 dark:text-slate-300 mb-4">حالة النظام</h4>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-sm text-slate-500 dark:text-slate-400">قاعدة البيانات</span>
+                                    <span class="flex items-center gap-2 text-green-600 dark:text-green-400">
+                                        <span class="w-2 h-2 bg-green-500 rounded-full pulse-dot"></span>
+                                        متصلة
+                                    </span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-sm text-slate-500 dark:text-slate-400">نوع قاعدة البيانات</span>
+                                    <span class="text-sm text-slate-700 dark:text-slate-300">SQLite</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-sm text-slate-500 dark:text-slate-400">حجم قاعدة البيانات</span>
+                                    <span id="db-size" class="text-sm text-slate-700 dark:text-slate-300">0 KB</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Patients List Section -->
+            <section id="section-patients" class="p-6 space-y-6 hidden">
+                <!-- Toolbar -->
+                <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-4 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <button onclick="refreshPatients()" 
+                                class="p-3 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                                <i data-lucide="refresh-cw" class="w-5 h-5 text-slate-600 dark:text-slate-300"></i>
+                            </button>
+                            <div class="relative">
+                                <i data-lucide="search" class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                                <input type="text" id="patients-search" placeholder="بحث في السجلات..." 
+                                    class="w-64 pr-12 pl-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white placeholder-slate-400"
+                                    oninput="filterPatients()">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button onclick="bulkExport()" id="export-selected-btn" disabled
+                                class="px-4 py-2 bg-emerald-500 text-white rounded-xl font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-600 transition-colors flex items-center gap-2">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                تصدير المحدد
+                            </button>
+                            <button onclick="bulkDelete()" id="delete-selected-btn" disabled
+                                class="px-4 py-2 bg-red-500 text-white rounded-xl font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-red-600 transition-colors flex items-center gap-2">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                حذف المحدد
+                            </button>
+                            <button onclick="document.getElementById('smart-import').click()"
+                                class="px-4 py-2 bg-primary-500 text-white rounded-xl font-medium hover:bg-primary-600 transition-colors flex items-center gap-2">
+                                <i data-lucide="upload" class="w-4 h-4"></i>
+                                استيراد ذكي
+                            </button>
+                            <input type="file" id="smart-import" multiple accept=".pdf,.jpg,.jpeg,.png" class="hidden" onchange="handleSmartImport(event)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Patients Table -->
+                <div class="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-slate-50 dark:bg-slate-700/50">
+                                <tr>
+                                    <th class="px-6 py-4 text-right">
+                                        <input type="checkbox" id="select-all" class="w-5 h-5 rounded border-slate-300 text-primary-600 focus:ring-primary-500" onchange="toggleSelectAll()">
+                                    </th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">رقم الملف</th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">اسم المريض</th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">العنوان</th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">الهاتف</th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">العمر</th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">المرفق</th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">التاريخ</th>
+                                    <th class="px-6 py-4 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="patients-table-body">
+                                <!-- Patients will be rendered here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Empty State -->
+                    <div id="empty-state" class="hidden py-16 text-center">
+                        <div class="w-20 h-20 mx-auto mb-4 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center">
+                            <i data-lucide="folder-open" class="w-10 h-10 text-slate-400"></i>
+                        </div>
+                        <h3 class="text-lg font-medium text-slate-700 dark:text-slate-300 mb-2">لا توجد سجلات</h3>
+                        <p class="text-slate-500 dark:text-slate-400 mb-6">ابدأ بإضافة أول سجل طبي</p>
+                        <button onclick="showSection('add-patient')" class="btn-primary text-white px-6 py-3 rounded-xl font-medium inline-flex items-center gap-2">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                            إضافة سجل جديد
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Add Patient Section -->
+            <section id="section-add-patient" class="p-6 space-y-6 hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Form -->
+                    <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                            <i data-lucide="user-plus" class="w-6 h-6 text-primary-500"></i>
+                            إضافة سجل طبي جديد
+                        </h3>
+                        
+                        <form id="add-patient-form" class="space-y-5">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">رقم الملف *</label>
+                                    <input type="text" name="fileNumber" required
+                                        class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                        placeholder="مثال: 12345">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">العمر *</label>
+                                    <input type="number" name="age" required min="0" max="150"
+                                        class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                        placeholder="مثال: 35">
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">اسم المريض *</label>
+                                <input type="text" name="name" required
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                    placeholder="أدخل اسم المريض الكامل">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">عنوان السكن *</label>
+                                <input type="text" name="address" required
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                    placeholder="أدخل العنوان الكامل">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">رقم الهاتف</label>
+                                <input type="tel" name="phone"
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                    placeholder="مثال: 0555123456">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">المرفقات (PDF أو صورة)</label>
+                                <div id="dropzone" class="dropzone border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-8 text-center cursor-pointer hover:border-primary-400 transition-colors">
+                                    <input type="file" id="file-input" accept=".pdf,.jpg,.jpeg,.png" class="hidden" onchange="handleFileSelect(event)">
+                                    <div id="dropzone-content">
+                                        <div class="w-16 h-16 mx-auto mb-4 bg-slate-100 dark:bg-slate-700 rounded-2xl flex items-center justify-center">
+                                            <i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400"></i>
+                                        </div>
+                                        <p class="text-slate-600 dark:text-slate-400 mb-2">اسحب الملفات هنا أو انقر للاختيار</p>
+                                        <p class="text-sm text-slate-400">PDF, JPG, PNG (الحد الأقصى: 10MB)</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex gap-4 pt-4">
+                                <button type="submit" class="btn-primary flex-1 text-white py-4 rounded-xl font-medium flex items-center justify-center gap-2">
+                                    <i data-lucide="save" class="w-5 h-5"></i>
+                                    حفظ السجل
+                                </button>
+                                <button type="reset" onclick="clearForm()" class="px-6 py-4 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-medium hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                                    إلغاء
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <!-- Preview -->
+                    <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                            <i data-lucide="eye" class="w-6 h-6 text-primary-500"></i>
+                            معاينة المرفق
+                        </h3>
+                        
+                        <div id="preview-container" class="h-[500px] bg-slate-100 dark:bg-slate-700 rounded-2xl flex items-center justify-center overflow-hidden">
+                            <div class="text-center">
+                                <i data-lucide="file-question" class="w-16 h-16 mx-auto mb-4 text-slate-300 dark:text-slate-600"></i>
+                                <p class="text-slate-400">لم يتم اختيار ملف بعد</p>
+                            </div>
+                        </div>
+                        
+                        <div id="zoom-controls" class="hidden mt-4 flex items-center justify-center gap-4">
+                            <button onclick="zoomOut()" class="p-3 bg-slate-100 dark:bg-slate-600 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-500 transition-colors">
+                                <i data-lucide="zoom-out" class="w-5 h-5"></i>
+                            </button>
+                            <span id="zoom-level" class="font-medium text-slate-600 dark:text-slate-300">100%</span>
+                            <button onclick="zoomIn()" class="p-3 bg-slate-100 dark:bg-slate-600 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-500 transition-colors">
+                                <i data-lucide="zoom-in" class="w-5 h-5"></i>
+                            </button>
+                            <button onclick="resetZoom()" class="px-4 py-2 bg-slate-100 dark:bg-slate-600 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-500 transition-colors text-sm">
+                                إعادة تعيين
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Search Section -->
+            <section id="section-search" class="p-6 space-y-6 hidden">
+                <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6">البحث في السجلات</h3>
+                    
+                    <div class="relative mb-8">
+                        <i data-lucide="search" class="absolute right-4 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400"></i>
+                        <input type="text" id="search-input" placeholder="ابحث بالاسم أو رقم الملف..." 
+                            class="w-full pr-14 pl-4 py-4 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl text-slate-800 dark:text-white text-lg placeholder-slate-400"
+                            oninput="handleSearch()">
+                    </div>
+                    
+                    <div id="search-results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="col-span-full text-center py-12">
+                            <i data-lucide="search" class="w-16 h-16 mx-auto mb-4 text-slate-300 dark:text-slate-600"></i>
+                            <p class="text-slate-500 dark:text-slate-400">اكتب كلمة البحث للعثور على السجلات</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings Section -->
+            <section id="section-settings" class="p-6 space-y-6 hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Hospital Settings -->
+                    <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                            <i data-lucide="building-2" class="w-6 h-6 text-primary-500"></i>
+                            إعدادات المستشفى
+                        </h3>
+                        
+                        <form id="hospital-settings-form" class="space-y-5">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">اسم المستشفى</label>
+                                <input type="text" id="hospital-name" value="مستشفى النور الطبية"
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">شعار المستشفى</label>
+                                <div class="flex items-center gap-4">
+                                    <div id="logo-preview" class="w-20 h-20 bg-primary-100 dark:bg-primary-900/30 rounded-2xl flex items-center justify-center">
+                                        <i data-lucide="heart-pulse" class="w-10 h-10 text-primary-500"></i>
+                                    </div>
+                                    <input type="file" id="logo-input" accept="image/*" class="hidden" onchange="handleLogoChange(event)">
+                                    <button type="button" onclick="document.getElementById('logo-input').click()"
+                                        class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                                        تغيير الشعار
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <button type="submit" class="btn-primary w-full text-white py-3 rounded-xl font-medium">
+                                حفظ الإعدادات
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <!-- Export Settings -->
+                    <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                            <i data-lucide="folder-output" class="w-6 h-6 text-primary-500"></i>
+                            مجلد التصدير
+                        </h3>
+                        
+                        <div class="space-y-5">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">مسار الحفظ الافتراضي</label>
+                                <div class="flex gap-3">
+                                    <input type="text" id="export-path" readonly value="لم يتم تحديد مجلد"
+                                        class="flex-1 px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                                    <button onclick="selectExportFolder()" 
+                                        class="px-6 py-3 bg-primary-500 text-white rounded-xl hover:bg-primary-600 transition-colors flex items-center gap-2">
+                                        <i data-lucide="folder-open" class="w-5 h-5"></i>
+                                        اختيار
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
+                                <p class="text-sm text-blue-700 dark:text-blue-300">
+                                    <i data-lucide="info" class="w-4 h-4 inline ml-1"></i>
+                                    سيتم حفظ جميع الملفات المصدرة في هذا المجلد
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Security Settings -->
+                    <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                            <i data-lucide="shield" class="w-6 h-6 text-primary-500"></i>
+                            إعدادات الأمان
+                        </h3>
+                        
+                        <form id="security-settings-form" class="space-y-5">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">اسم المستخدم الجديد</label>
+                                <input type="text" id="new-username"
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                    placeholder="أدخل اسم المستخدم الجديد">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">كلمة المرور القديمة</label>
+                                <input type="password" id="old-password"
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                    placeholder="أدخل كلمة المرور القديمة">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">كلمة المرور الجديدة</label>
+                                <input type="password" id="new-password"
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                    placeholder="أدخل كلمة المرور الجديدة">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">تأكيد كلمة المرور الجديدة</label>
+                                <input type="password" id="confirm-password"
+                                    class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white"
+                                    placeholder="أعد إدخال كلمة المرور الجديدة">
+                            </div>
+                            
+                            <button type="submit" class="btn-primary w-full text-white py-3 rounded-xl font-medium">
+                                تحديث بيانات الدخول
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <!-- Appearance -->
+                    <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                            <i data-lucide="palette" class="w-6 h-6 text-primary-500"></i>
+                            المظهر
+                        </h3>
+                        
+                        <div class="space-y-6">
+                            <div class="flex items-center justify-between p-4 bg-slate-100 dark:bg-slate-700 rounded-xl">
+                                <div class="flex items-center gap-3">
+                                    <i data-lucide="moon" class="w-6 h-6 text-slate-600 dark:text-slate-300"></i>
+                                    <span class="font-medium text-slate-700 dark:text-slate-300">الوضع الليلي</span>
+                                </div>
+                                <button onclick="toggleDarkMode()" id="dark-mode-toggle"
+                                    class="relative w-14 h-8 bg-slate-300 dark:bg-primary-500 rounded-full transition-colors">
+                                    <span class="absolute top-1 right-1 dark:right-7 w-6 h-6 bg-white rounded-full shadow-md transition-all"></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Database Info -->
+                <div class="bg-white dark:bg-slate-800 rounded-[2rem] p-6 shadow-sm">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                        <i data-lucide="database" class="w-6 h-6 text-primary-500"></i>
+                        معلومات قاعدة البيانات
+                    </h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="p-4 bg-slate-100 dark:bg-slate-700 rounded-xl text-center">
+                            <p class="text-2xl font-bold text-primary-600 dark:text-primary-400" id="db-records-count">0</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">إجمالي السجلات</p>
+                        </div>
+                        <div class="p-4 bg-slate-100 dark:bg-slate-700 rounded-xl text-center">
+                            <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400" id="db-storage-used">0 KB</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">المساحة المستخدمة</p>
+                        </div>
+                        <div class="p-4 bg-slate-100 dark:bg-slate-700 rounded-xl text-center">
+                            <p class="text-2xl font-bold text-purple-600 dark:text-purple-400">SQLite</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">نوع قاعدة البيانات</p>
+                        </div>
+                        <div class="p-4 bg-slate-100 dark:bg-slate-700 rounded-xl text-center">
+                            <p class="text-2xl font-bold text-orange-600 dark:text-orange-400">v1</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">إصدار قاعدة البيانات</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Preview Modal -->
+    <div id="preview-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closePreviewModal()"></div>
+        <div class="modal-content absolute inset-4 md:inset-10 bg-white dark:bg-slate-800 rounded-[2rem] overflow-hidden flex flex-col">
+            <div class="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-700">
+                <h3 class="text-xl font-bold text-slate-800 dark:text-white">معاينة السجل</h3>
+                <button onclick="closePreviewModal()" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-6 h-6 text-slate-500"></i>
+                </button>
+            </div>
+            <div class="flex-1 p-6 overflow-auto scrollbar-thin">
+                <div id="modal-content" class="h-full flex items-center justify-center">
+                    <!-- Content will be loaded here -->
+                </div>
+            </div>
+            <div class="flex items-center justify-between p-6 border-t border-slate-200 dark:border-slate-700">
+                <div class="flex gap-3">
+                    <button onclick="downloadFromModal()" class="px-4 py-2 bg-primary-500 text-white rounded-xl hover:bg-primary-600 transition-colors flex items-center gap-2">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        تنزيل
+                    </button>
+                    <button onclick="printPreview()" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors flex items-center gap-2">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        طباعة
+                    </button>
+                </div>
+                <button onclick="closePreviewModal()" class="px-6 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                    إغلاق
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="edit-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeEditModal()"></div>
+        <div class="modal-content absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl max-h-[90vh] bg-white dark:bg-slate-800 rounded-[2rem] overflow-hidden flex flex-col">
+            <div class="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-700">
+                <h3 class="text-xl font-bold text-slate-800 dark:text-white">تعديل السجل</h3>
+                <button onclick="closeEditModal()" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-6 h-6 text-slate-500"></i>
+                </button>
+            </div>
+            <div class="flex-1 p-6 overflow-auto scrollbar-thin">
+                <form id="edit-patient-form" class="space-y-5">
+                    <input type="hidden" id="edit-id">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">رقم الملف</label>
+                            <input type="text" id="edit-file-number" required
+                                class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">العمر</label>
+                            <input type="number" id="edit-age" required min="0" max="150"
+                                class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">اسم المريض</label>
+                        <input type="text" id="edit-name" required
+                            class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">العنوان</label>
+                        <input type="text" id="edit-address" required
+                            class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">الهاتف</label>
+                        <input type="tel" id="edit-phone"
+                            class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">تغيير المرفق</label>
+                        <input type="file" id="edit-file" accept=".pdf,.jpg,.jpeg,.png"
+                            class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-800 dark:text-white">
+                    </div>
+                </form>
+            </div>
+            <div class="flex items-center justify-end gap-3 p-6 border-t border-slate-200 dark:border-slate-700">
+                <button onclick="closeEditModal()" class="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                    إلغاء
+                </button>
+                <button onclick="saveEdit()" class="btn-primary px-6 py-3 text-white rounded-xl font-medium">
+                    حفظ التعديلات
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // Database Class (SQLite-like using IndexedDB)
+        // ============================================
+        class MedicalArchiveDB {
+            constructor() {
+                this.dbName = 'hospital_archive.db';
+                this.db = null;
+                this.version = 1;
+            }
+
+            async init() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(this.dbName, this.version);
+
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => {
+                        this.db = request.result;
+                        resolve(this.db);
+                    };
+
+                    request.onupgradeneeded = (event) => {
+                        const db = event.target.result;
+                        
+                        // Patients table
+                        if (!db.objectStoreNames.contains('patients')) {
+                            const patientsStore = db.createObjectStore('patients', { keyPath: 'id', autoIncrement: true });
+                            patientsStore.createIndex('fileNumber', 'fileNumber', { unique: false });
+                            patientsStore.createIndex('name', 'name', { unique: false });
+                            patientsStore.createIndex('date', 'date', { unique: false });
+                        }
+
+                        // Settings table
+                        if (!db.objectStoreNames.contains('settings')) {
+                            db.createObjectStore('settings', { keyPath: 'key' });
+                        }
+
+                        // Insert default settings
+                        const settingsStore = event.target.transaction.objectStore('settings');
+                        settingsStore.put({ key: 'username', value: 'admin' });
+                        settingsStore.put({ key: 'password', value: '12345' });
+                        settingsStore.put({ key: 'hospitalName', value: 'مستشفى النور الطبية' });
+                        settingsStore.put({ key: 'exportPath', value: '' });
+                        settingsStore.put({ key: 'logo', value: '' });
+                    };
+                });
+            }
+
+            // Patient Operations
+            async addPatient(patient) {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['patients'], 'readwrite');
+                    const store = transaction.objectStore('patients');
+                    const request = store.add({
+                        ...patient,
+                        date: new Date().toISOString()
+                    });
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async getAllPatients() {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['patients'], 'readonly');
+                    const store = transaction.objectStore('patients');
+                    const request = store.getAll();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async getPatient(id) {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['patients'], 'readonly');
+                    const store = transaction.objectStore('patients');
+                    const request = store.get(id);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async updatePatient(patient) {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['patients'], 'readwrite');
+                    const store = transaction.objectStore('patients');
+                    const request = store.put(patient);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async deletePatient(id) {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['patients'], 'readwrite');
+                    const store = transaction.objectStore('patients');
+                    const request = store.delete(id);
+                    request.onsuccess = () => resolve();
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async searchPatients(query) {
+                const patients = await this.getAllPatients();
+                const lowerQuery = query.toLowerCase();
+                return patients.filter(p => 
+                    p.name.toLowerCase().includes(lowerQuery) || 
+                    p.fileNumber.toLowerCase().includes(lowerQuery)
+                );
+            }
+
+            async getStats() {
+                const patients = await this.getAllPatients();
+                const today = new Date().toDateString();
+                const todayRecords = patients.filter(p => new Date(p.date).toDateString() === today);
+                const images = patients.filter(p => p.isImage);
+                const pdfs = patients.filter(p => !p.isImage);
+                
+                return {
+                    total: patients.length,
+                    today: todayRecords.length,
+                    images: images.length,
+                    pdfs: pdfs.length
+                };
+            }
+
+            // Settings Operations
+            async getSetting(key) {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['settings'], 'readonly');
+                    const store = transaction.objectStore('settings');
+                    const request = store.get(key);
+                    request.onsuccess = () => resolve(request.result?.value);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async setSetting(key, value) {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['settings'], 'readwrite');
+                    const store = transaction.objectStore('settings');
+                    const request = store.put({ key, value });
+                    request.onsuccess = () => resolve();
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async getSettings() {
+                return new Promise((resolve, reject) => {
+                    const transaction = this.db.transaction(['settings'], 'readonly');
+                    const store = transaction.objectStore('settings');
+                    const request = store.getAll();
+                    request.onsuccess = () => {
+                        const settings = {};
+                        request.result.forEach(s => settings[s.key] = s.value);
+                        resolve(settings);
+                    };
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async getDatabaseSize() {
+                const patients = await this.getAllPatients();
+                let totalSize = 0;
+                patients.forEach(p => {
+                    if (p.pdfData) {
+                        totalSize += p.pdfData.length * 2; // Approximate UTF-16 size
+                    }
+                });
+                return (totalSize / 1024).toFixed(2); // KB
+            }
+        }
+
+        // ============================================
+        // Global State
+        // ============================================
+        let db = new MedicalArchiveDB();
+        let currentSection = 'dashboard';
+        let patients = [];
+        let selectedFiles = [];
+        let currentPreviewPatient = null;
+        let zoomLevel = 100;
+        let selectedPatients = new Set();
+        let logoBase64 = '';
+
+        // ============================================
+        // Initialization
+        // ============================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            await db.init();
+            lucide.createIcons();
+            setupEventListeners();
+            
+            // Check dark mode preference
+            if (localStorage.getItem('darkMode') === 'true') {
+                document.documentElement.classList.add('dark');
+            }
+        });
+
+        function setupEventListeners() {
+            // Login form
+            document.getElementById('login-form').addEventListener('submit', handleLogin);
+            
+            // Add patient form
+            document.getElementById('add-patient-form').addEventListener('submit', handleAddPatient);
+            
+            // Dropzone events
+            const dropzone = document.getElementById('dropzone');
+            dropzone.addEventListener('click', () => document.getElementById('file-input').click());
+            dropzone.addEventListener('dragover', handleDragOver);
+            dropzone.addEventListener('dragleave', handleDragLeave);
+            dropzone.addEventListener('drop', handleDrop);
+            
+            // Settings forms
+            document.getElementById('hospital-settings-form').addEventListener('submit', handleHospitalSettings);
+            document.getElementById('security-settings-form').addEventListener('submit', handleSecuritySettings);
+            
+            // Enter key navigation in form
+            const formInputs = document.querySelectorAll('#add-patient-form input');
+            formInputs.forEach((input, index) => {
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && index < formInputs.length - 1) {
+                        e.preventDefault();
+                        formInputs[index + 1].focus();
+                    }
+                });
+            });
+        }
+
+        // ============================================
+        // Authentication
+        // ============================================
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            
+            const storedUsername = await db.getSetting('username');
+            const storedPassword = await db.getSetting('password');
+            
+            if (username === storedUsername && password === storedPassword) {
+                localStorage.setItem('isLoggedIn', 'true');
+                showMainApp();
+            } else {
+                showToast('اسم المستخدم أو كلمة المرور غير صحيحة', 'error');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('isLoggedIn');
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+            showToast('تم تسجيل الخروج بنجاح', 'success');
+        }
+
+        function showMainApp() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            loadDashboard();
+            loadSettings();
+        }
+
+        // Check if logged in
+        if (localStorage.getItem('isLoggedIn') === 'true') {
+            setTimeout(showMainApp, 100);
+        }
+
+        // ============================================
+        // Navigation
+        // ============================================
+        function showSection(section) {
+            currentSection = section;
+            
+            // Update nav items
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.section === section) {
+                    item.classList.add('active');
+                }
+            });
+            
+            // Show/hide sections
+            document.querySelectorAll('[id^="section-"]').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`section-${section}`).classList.remove('hidden');
+            
+            // Update page title
+            const titles = {
+                dashboard: 'لوحة القيادة',
+                patients: 'قائمة السجلات',
+                'add-patient': 'إضافة مريض',
+                search: 'البحث',
+                settings: 'الإعدادات'
+            };
+            document.getElementById('page-title').textContent = titles[section];
+            
+            // Load section data
+            if (section === 'patients') {
+                loadPatients();
+            } else if (section === 'search') {
+                document.getElementById('search-input').focus();
+            } else if (section === 'dashboard') {
+                loadDashboard();
+            }
+            
+            lucide.createIcons();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('-translate-x-full');
+        }
+
+        // ============================================
+        // Dashboard
+        // ============================================
+        async function loadDashboard() {
+            const stats = await db.getStats();
+            document.getElementById('total-records').textContent = stats.total;
+            document.getElementById('total-images').textContent = stats.images;
+            document.getElementById('total-pdfs').textContent = stats.pdfs;
+            document.getElementById('today-records').textContent = stats.today;
+            
+            const dbSize = await db.getDatabaseSize();
+            document.getElementById('db-size').textContent = `${dbSize} KB`;
+            
+            // Recent records
+            const recentContainer = document.getElementById('recent-records');
+            const allPatients = await db.getAllPatients();
+            const recent = allPatients.slice(-5).reverse();
+            
+            if (recent.length === 0) {
+                recentContainer.innerHTML = '<p class="text-slate-500 dark:text-slate-400 text-center py-8">لا توجد سجلات حتى الآن</p>';
+            } else {
+                recentContainer.innerHTML = recent.map(p => `
+                    <div class="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 ${p.isImage ? 'bg-emerald-100 dark:bg-emerald-900/30' : 'bg-red-100 dark:bg-red-900/30'} rounded-xl flex items-center justify-center">
+                                <i data-lucide="${p.isImage ? 'image' : 'file-text'}" class="w-6 h-6 ${p.isImage ? 'text-emerald-500' : 'text-red-500'}"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-medium text-slate-800 dark:text-white">${p.name}</h4>
+                                <p class="text-sm text-slate-500">${p.fileNumber}</p>
+                            </div>
+                        </div>
+                        <span class="text-sm text-slate-400">${formatDate(p.date)}</span>
+                    </div>
+                `).join('');
+            }
+            
+            lucide.createIcons();
+        }
+
+        // ============================================
+        // Patients List
+        // ============================================
+        async function loadPatients() {
+            patients = await db.getAllPatients();
+            renderPatientsTable(patients);
+            updateBulkButtons();
+        }
+
+        function renderPatientsTable(data) {
+            const tbody = document.getElementById('patients-table-body');
+            const emptyState = document.getElementById('empty-state');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = data.map(p => `
+                <tr class="table-row border-b border-slate-100 dark:border-slate-700/50">
+                    <td class="px-6 py-4">
+                        <input type="checkbox" class="patient-checkbox w-5 h-5 rounded border-slate-300 text-primary-600 focus:ring-primary-500" 
+                            data-id="${p.id}" ${selectedPatients.has(p.id) ? 'checked' : ''} onchange="togglePatientSelection(${p.id})">
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="font-medium text-slate-800 dark:text-white">${p.fileNumber}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="text-slate-700 dark:text-slate-300">${p.name}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="text-slate-500 dark:text-slate-400">${p.address}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="text-slate-500 dark:text-slate-400">${p.phone || '-'}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="text-slate-500 dark:text-slate-400">${p.age}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium
+                            ${p.isImage ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}">
+                            <i data-lucide="${p.isImage ? 'image' : 'file-text'}" class="w-3 h-3"></i>
+                            ${p.isImage ? 'صورة' : 'PDF'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="text-slate-400 text-sm">${formatDate(p.date)}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-2">
+                            <button onclick="viewPatient(${p.id})" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors" title="معاينة">
+                                <i data-lucide="eye" class="w-4 h-4 text-slate-500"></i>
+                            </button>
+                            <button onclick="editPatient(${p.id})" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors" title="تعديل">
+                                <i data-lucide="pencil" class="w-4 h-4 text-slate-500"></i>
+                            </button>
+                            <button onclick="exportPatient(${p.id})" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors" title="تنزيل">
+                                <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+                            </button>
+                            <button onclick="confirmDelete(${p.id})" class="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-lg transition-colors" title="حذف">
+                                <i data-lucide="trash-2" class="w-4 h-4 text-red-500"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+            
+            lucide.createIcons();
+        }
+
+        function filterPatients() {
+            const query = document.getElementById('patients-search').value.toLowerCase();
+            const filtered = patients.filter(p => 
+                p.name.toLowerCase().includes(query) || 
+                p.fileNumber.toLowerCase().includes(query)
+            );
+            renderPatientsTable(filtered);
+        }
+
+        function refreshPatients() {
+            loadPatients();
+            showToast('تم تحديث القائمة', 'success');
+        }
+
+        function toggleSelectAll() {
+            const selectAll = document.getElementById('select-all');
+            const checkboxes = document.querySelectorAll('.patient-checkbox');
+            
+            if (selectAll.checked) {
+                checkboxes.forEach(cb => {
+                    cb.checked = true;
+                    selectedPatients.add(parseInt(cb.dataset.id));
+                });
+            } else {
+                checkboxes.forEach(cb => {
+                    cb.checked = false;
+                    selectedPatients.clear();
+                });
+            }
+            updateBulkButtons();
+        }
+
+        function togglePatientSelection(id) {
+            if (selectedPatients.has(id)) {
+                selectedPatients.delete(id);
+            } else {
+                selectedPatients.add(id);
+            }
+            updateBulkButtons();
+        }
+
+        function updateBulkButtons() {
+            const hasSelection = selectedPatients.size > 0;
+            document.getElementById('export-selected-btn').disabled = !hasSelection;
+            document.getElementById('delete-selected-btn').disabled = !hasSelection;
+        }
+
+        async function bulkDelete() {
+            if (selectedPatients.size === 0) return;
+            
+            if (confirm(`هل أنت متأكد من حذف ${selectedPatients.size} سجل؟`)) {
+                for (const id of selectedPatients) {
+                    await db.deletePatient(id);
+                }
+                selectedPatients.clear();
+                await loadPatients();
+                await loadDashboard();
+                showToast('تم حذف السجلات بنجاح', 'success');
+            }
+        }
+
+        async function bulkExport() {
+            if (selectedPatients.size === 0) return;
+            
+            for (const id of selectedPatients) {
+                await exportPatient(id);
+            }
+            showToast('تم تصدير السجلات بنجاح', 'success');
+        }
+
+        // ============================================
+        // Add Patient
+        // ============================================
+        function handleDragOver(e) {
+            e.preventDefault();
+            document.getElementById('dropzone').classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            document.getElementById('dropzone').classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('dropzone').classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            handleFiles(files);
+        }
+
+        function handleFileSelect(e) {
+            handleFiles(e.target.files);
+        }
+
+        function handleFiles(files) {
+            selectedFiles = Array.from(files);
+            if (selectedFiles.length > 0) {
+                const file = selectedFiles[0];
+                previewFile(file);
+            }
+        }
+
+        function previewFile(file) {
+            const container = document.getElementById('preview-container');
+            const controls = document.getElementById('zoom-controls');
+            const isImage = file.type.startsWith('image/');
+            
+            if (isImage) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    container.innerHTML = `
+                        <div class="zoom-container w-full h-full flex items-center justify-center" onclick="toggleZoom(this)">
+                            <img src="${e.target.result}" alt="Preview" class="max-w-full max-h-full object-contain" style="transform: scale(1);">
+                        </div>
+                    `;
+                    zoomLevel = 100;
+                    updateZoomLevel();
+                };
+                reader.readAsDataURL(file);
+                controls.classList.remove('hidden');
+            } else {
+                container.innerHTML = `
+                    <div class="text-center">
+                        <div class="w-24 h-24 mx-auto mb-4 bg-red-100 dark:bg-red-900/30 rounded-2xl flex items-center justify-center">
+                            <i data-lucide="file-text" class="w-12 h-12 text-red-500"></i>
+                        </div>
+                        <h4 class="font-medium text-slate-700 dark:text-slate-300 mb-2">${file.name}</h4>
+                        <p class="text-sm text-slate-500">${(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                        <a href="#" onclick="openPdfPreview(); return false;" class="text-primary-600 hover:text-primary-700 text-sm mt-2 inline-block">
+                            <i data-lucide="eye" class="w-4 h-4 inline ml-1"></i>
+                            عرض PDF
+                        </a>
+                    </div>
+                `;
+                controls.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleZoom(container) {
+            container.classList.toggle('zoomed');
+            const img = container.querySelector('img');
+            if (container.classList.contains('zoomed')) {
+                img.style.transform = 'scale(2)';
+                zoomLevel = 200;
+            } else {
+                img.style.transform = 'scale(1)';
+                zoomLevel = 100;
+            }
+            updateZoomLevel();
+        }
+
+        function zoomIn() {
+            zoomLevel = Math.min(zoomLevel + 25, 400);
+            applyZoom();
+        }
+
+        function zoomOut() {
+            zoomLevel = Math.max(zoomLevel - 25, 50);
+            applyZoom();
+        }
+
+        function resetZoom() {
+            zoomLevel = 100;
+            applyZoom();
+        }
+
+        function applyZoom() {
+            const img = document.querySelector('.zoom-container img');
+            if (img) {
+                img.style.transform = `scale(${zoomLevel / 100})`;
+            }
+            updateZoomLevel();
+        }
+
+        function updateZoomLevel() {
+            document.getElementById('zoom-level').textContent = `${zoomLevel}%`;
+        }
+
+        async function handleAddPatient(e) {
+            e.preventDefault();
+            
+            const form = e.target;
+            const fileNumber = form.fileNumber.value;
+            const name = form.name.value;
+            const address = form.address.value;
+            const phone = form.phone.value;
+            const age = form.age.value;
+            
+            // Check if file number already exists
+            const existing = patients.find(p => p.fileNumber === fileNumber);
+            if (existing) {
+                showToast('رقم الملف موجود مسبقاً', 'error');
+                return;
+            }
+            
+            let pdfData = '';
+            let isImage = false;
+            
+            if (selectedFiles.length > 0) {
+                const file = selectedFiles[0];
+                isImage = file.type.startsWith('image/');
+                
+                const reader = new FileReader();
+                pdfData = await new Promise((resolve) => {
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.readAsDataURL(file);
+                });
+            }
+            
+            const patient = {
+                fileNumber,
+                name,
+                address,
+                phone,
+                age: parseInt(age),
+                pdfData,
+                isImage
+            };
+            
+            await db.addPatient(patient);
+            
+            showToast('تم حفظ السجل بنجاح', 'success');
+            clearForm();
+            await loadDashboard();
+        }
+
+        function clearForm() {
+            document.getElementById('add-patient-form').reset();
+            selectedFiles = [];
+            document.getElementById('preview-container').innerHTML = `
+                <div class="text-center">
+                    <i data-lucide="file-question" class="w-16 h-16 mx-auto mb-4 text-slate-300 dark:text-slate-600"></i>
+                    <p class="text-slate-400">لم يتم اختيار ملف بعد</p>
+                </div>
+            `;
+            document.getElementById('zoom-controls').classList.add('hidden');
+            document.getElementById('dropzone-content').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // ============================================
+        // Smart Import
+        // ============================================
+        async function handleSmartImport(event) {
+            const files = Array.from(event.target.files);
+            if (files.length === 0) return;
+            
+            showToast(`جاري استيراد ${files.length} ملف...`, 'info');
+            
+            let importCount = 0;
+            for (const file of files) {
+                try {
+                    // Parse filename: "الاسم-رقم الملف-العنوان.pdf"
+                    const nameParts = file.name.replace(/\.[^/.]+$/, '').split('-');
+                    
+                    let name = nameParts[0] || 'غير معروف';
+                    let fileNumber = nameParts[1] || `AUTO-${Date.now()}-${importCount + 1}`;
+                    let address = nameParts[2] || 'غير محدد';
+                    
+                    const isImage = file.type.startsWith('image/');
+                    const pdfData = await new Promise((resolve) => {
+                        const reader = new FileReader();
+                        reader.onload = (e) => resolve(e.target.result);
+                        reader.readAsDataURL(file);
+                    });
+                    
+                    await db.addPatient({
+                        fileNumber,
+                        name,
+                        address,
+                        phone: '',
+                        age: 0,
+                        pdfData,
+                        isImage
+                    });
+                    
+                    importCount++;
+                } catch (err) {
+                    console.error(`Error importing ${file.name}:`, err);
+                }
+            }
+            
+            showToast(`تم استيراد ${importCount} من ${files.length} ملف`, 'success');
+            await loadPatients();
+            await loadDashboard();
+            event.target.value = '';
+        }
+
+        // ============================================
+        // Patient Actions
+        // ============================================
+        async function viewPatient(id) {
+            const patient = await db.getPatient(id);
+            if (!patient) return;
+            
+            currentPreviewPatient = patient;
+            const modal = document.getElementById('preview-modal');
+            const content = document.getElementById('modal-content');
+            
+            if (patient.isImage && patient.pdfData) {
+                content.innerHTML = `
+                    <img src="${patient.pdfData}" alt="${patient.name}" class="max-w-full max-h-full object-contain">
+                `;
+            } else if (patient.pdfData) {
+                content.innerHTML = `
+                    <div class="text-center">
+                        <div class="w-32 h-32 mx-auto mb-4 bg-red-100 dark:bg-red-900/30 rounded-2xl flex items-center justify-center">
+                            <i data-lucide="file-text" class="w-16 h-16 text-red-500"></i>
+                        </div>
+                        <h4 class="text-xl font-medium text-slate-700 dark:text-slate-300 mb-2">${patient.name}</h4>
+                        <p class="text-slate-500 mb-4">ملف PDF - ${patient.fileNumber}</p>
+                        <button onclick="openPdfInNewTab()" class="btn-primary text-white px-6 py-3 rounded-xl font-medium">
+                            <i data-lucide="external-link" class="w-5 h-5 inline ml-2"></i>
+                            فتح في نافذة جديدة
+                        </button>
+                    </div>
+                `;
+            } else {
+                content.innerHTML = `
+                    <div class="text-center py-16">
+                        <i data-lucide="file-x" class="w-16 h-16 mx-auto mb-4 text-slate-300"></i>
+                        <p class="text-slate-500">لا يوجد مرفق لهذا السجل</p>
+                    </div>
+                `;
+            }
+            
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePreviewModal() {
+            document.getElementById('preview-modal').classList.add('hidden');
+            currentPreviewPatient = null;
+        }
+
+        async function openPdfInNewTab() {
+            if (currentPreviewPatient?.pdfData) {
+                const win = window.open();
+                win.document.write(`<iframe src="${currentPreviewPatient.pdfData}" style="width:100%;height:100%;border:none;"></iframe>`);
+            }
+        }
+
+        function downloadFromModal() {
+            if (currentPreviewPatient) {
+                exportPatient(currentPreviewPatient.id);
+            }
+        }
+
+        function printPreview() {
+            if (currentPreviewPatient?.pdfData) {
+                const win = window.open();
+                win.document.write(`<iframe src="${currentPreviewPatient.pdfData}" style="width:100%;height:100%;border:none;"></iframe>`);
+                win.onload = () => win.print();
+            }
+        }
+
+        async function editPatient(id) {
+            const patient = await db.getPatient(id);
+            if (!patient) return;
+            
+            document.getElementById('edit-id').value = patient.id;
+            document.getElementById('edit-file-number').value = patient.fileNumber;
+            document.getElementById('edit-name').value = patient.name;
+            document.getElementById('edit-address').value = patient.address;
+            document.getElementById('edit-phone').value = patient.phone || '';
+            document.getElementById('edit-age').value = patient.age;
+            
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+            document.getElementById('edit-patient-form').reset();
+        }
+
+        async function saveEdit() {
+            const id = parseInt(document.getElementById('edit-id').value);
+            const patient = await db.getPatient(id);
+            
+            if (!patient) return;
+            
+            patient.fileNumber = document.getElementById('edit-file-number').value;
+            patient.name = document.getElementById('edit-name').value;
+            patient.address = document.getElementById('edit-address').value;
+            patient.phone = document.getElementById('edit-phone').value;
+            patient.age = parseInt(document.getElementById('edit-age').value);
+            
+            const newFile = document.getElementById('edit-file').files[0];
+            if (newFile) {
+                patient.isImage = newFile.type.startsWith('image/');
+                patient.pdfData = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.readAsDataURL(newFile);
+                });
+            }
+            
+            await db.updatePatient(patient);
+            
+            closeEditModal();
+            await loadPatients();
+            await loadDashboard();
+            showToast('تم تحديث السجل بنجاح', 'success');
+        }
+
+        async function exportPatient(id) {
+            const patient = await db.getPatient(id);
+            if (!patient) return;
+            
+            if (patient.pdfData) {
+                // Create download link
+                const link = document.createElement('a');
+                link.href = patient.pdfData;
+                link.download = `${patient.name}_${patient.fileNumber}${patient.isImage ? '.png' : '.pdf'}`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('تم تنزيل الملف بنجاح', 'success');
+            } else {
+                // Generate PDF with patient info
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                doc.setFont('Tajawal', 'normal');
+                doc.setFontSize(20);
+                doc.text(patient.name, 105, 30, { align: 'center' });
+                
+                doc.setFontSize(12);
+                doc.text(`رقم الملف: ${patient.fileNumber}`, 20, 50);
+                doc.text(`العمر: ${patient.age}`, 20, 60);
+                doc.text(`العنوان: ${patient.address}`, 20, 70);
+                doc.text(`الهاتف: ${patient.phone || 'غير محدد'}`, 20, 80);
+                doc.text(`التاريخ: ${formatDate(patient.date)}`, 20, 90);
+                
+                doc.save(`${patient.name}_${patient.fileNumber}.pdf`);
+                showToast('تم إنشاء ملف PDF بنجاح', 'success');
+            }
+        }
+
+        async function confirmDelete(id) {
+            if (confirm('هل أنت متأكد من حذف هذا السجل؟')) {
+                await db.deletePatient(id);
+                await loadPatients();
+                await loadDashboard();
+                showToast('تم حذف السجل بنجاح', 'success');
+            }
+        }
+
+        // ============================================
+        // Search
+        // ============================================
+        async function handleSearch() {
+            const query = document.getElementById('search-input').value;
+            const resultsContainer = document.getElementById('search-results');
+            
+            if (query.length < 2) {
+                resultsContainer.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <i data-lucide="search" class="w-16 h-16 mx-auto mb-4 text-slate-300 dark:text-slate-600"></i>
+                        <p class="text-slate-500 dark:text-slate-400">اكتب كلمة البحث للعثور على السجلات</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+            
+            const results = await db.searchPatients(query);
+            
+            if (results.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <i data-lucide="search-x" class="w-16 h-16 mx-auto mb-4 text-slate-300 dark:text-slate-600"></i>
+                        <p class="text-slate-500 dark:text-slate-400">لا توجد نتائج مطابقة</p>
+                    </div>
+                `;
+            } else {
+                resultsContainer.innerHTML = results.map(p => `
+                    <div class="bg-slate-100 dark:bg-slate-700 rounded-2xl p-5 card-hover">
+                        <div class="flex items-start gap-4">
+                            <div class="w-14 h-14 ${p.isImage ? 'bg-emerald-100 dark:bg-emerald-900/30' : 'bg-red-100 dark:bg-red-900/30'} rounded-xl flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="${p.isImage ? 'image' : 'file-text'}" class="w-7 h-7 ${p.isImage ? 'text-emerald-500' : 'text-red-500'}"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-bold text-slate-800 dark:text-white truncate">${p.name}</h4>
+                                <p class="text-sm text-slate-500 mb-2">${p.fileNumber}</p>
+                                <div class="flex flex-wrap gap-2 text-xs">
+                                    <span class="bg-slate-200 dark:bg-slate-600 px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300">
+                                        ${p.address}
+                                    </span>
+                                    ${p.phone ? `<span class="bg-slate-200 dark:bg-slate-600 px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300">${p.phone}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-600">
+                            <button onclick="viewPatient(${p.id})" class="flex-1 py-2 bg-primary-500 text-white rounded-xl text-sm font-medium hover:bg-primary-600 transition-colors">
+                                <i data-lucide="eye" class="w-4 h-4 inline ml-1"></i>
+                                معاينة
+                            </button>
+                            <button onclick="exportPatient(${p.id})" class="p-2 bg-slate-200 dark:bg-slate-600 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors">
+                                <i data-lucide="download" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            lucide.createIcons();
+        }
+
+        // ============================================
+        // Settings
+        // ============================================
+        async function loadSettings() {
+            const settings = await db.getSettings();
+            
+            document.getElementById('hospital-name').value = settings.hospitalName || 'مستشفى النور الطبية';
+            document.getElementById('sidebar-title').textContent = settings.hospitalName || 'مستشفى النور الطبية';
+            
+            if (settings.exportPath) {
+                document.getElementById('export-path').value = settings.exportPath;
+            }
+            
+            if (settings.logo) {
+                document.getElementById('logo-preview').innerHTML = `<img src="${settings.logo}" class="w-full h-full object-cover rounded-2xl">`;
+                document.getElementById('sidebar-logo').innerHTML = `<img src="${settings.logo}" class="w-full h-full object-cover rounded-2xl">`;
+                logoBase64 = settings.logo;
+            }
+            
+            // Update DB stats
+            const stats = await db.getStats();
+            document.getElementById('db-records-count').textContent = stats.total;
+            const dbSize = await db.getDatabaseSize();
+            document.getElementById('db-storage-used').textContent = `${dbSize} KB`;
+        }
+
+        async function handleHospitalSettings(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('hospital-name').value;
+            await db.setSetting('hospitalName', name);
+            
+            document.getElementById('sidebar-title').textContent = name;
+            showToast('تم حفظ إعدادات المستشفى', 'success');
+        }
+
+        async function handleLogoChange(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                logoBase64 = event.target.result;
+                document.getElementById('logo-preview').innerHTML = `<img src="${logoBase64}" class="w-full h-full object-cover rounded-2xl">`;
+                document.getElementById('sidebar-logo').innerHTML = `<img src="${logoBase64}" class="w-full h-full object-cover rounded-2xl">`;
+                await db.setSetting('logo', logoBase64);
+                showToast('تم تغيير الشعار', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function selectExportFolder() {
+            // Since we can't use Tauri's dialog plugin in browser, we'll use a fallback
+            const path = prompt('أدخل مسار مجلد التصدير:', 'C:\\Users\\Public\\Documents\\HospitalExports');
+            if (path) {
+                await db.setSetting('exportPath', path);
+                document.getElementById('export-path').value = path;
+                showToast('تم تحديد مجلد التصدير', 'success');
+            }
+        }
+
+        async function handleSecuritySettings(e) {
+            e.preventDefault();
+            
+            const oldPassword = document.getElementById('old-password').value;
+            const newUsername = document.getElementById('new-username').value;
+            const newPassword = document.getElementById('new-password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
+            
+            const storedPassword = await db.getSetting('password');
+            
+            if (oldPassword !== storedPassword) {
+                showToast('كلمة المرور القديمة غير صحيحة', 'error');
+                return;
+            }
+            
+            if (newPassword && newPassword !== confirmPassword) {
+                showToast('كلمة المرور الجديدة غير متطابقة', 'error');
+                return;
+            }
+            
+            if (newUsername) {
+                await db.setSetting('username', newUsername);
+            }
+            
+            if (newPassword) {
+                await db.setSetting('password', newPassword);
+            }
+            
+            document.getElementById('security-settings-form').reset();
+            showToast('تم تحديث بيانات الدخول بنجاح', 'success');
+        }
+
+        // ============================================
+        // Dark Mode
+        // ============================================
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('darkMode', document.documentElement.classList.contains('dark'));
+            lucide.createIcons();
+        }
+
+        // ============================================
+        // Toast Notifications
+        // ============================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            };
+            
+            const icons = {
+                success: 'check-circle',
+                error: 'x-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+            
+            toast.className = `toast ${colors[type]} text-white px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 min-w-[300px]`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-5 h-5 flex-shrink-0"></i>
+                <span class="flex-1">${message}</span>
+                <button onclick="this.parentElement.remove()" class="hover:opacity-70">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+            
+            setTimeout(() => toast.remove(), 5000);
+        }
+
+        // ============================================
+        // Utilities
+        // ============================================
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('ar-SA', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            });
+        }
+    </script>
+</body>
+</html>
